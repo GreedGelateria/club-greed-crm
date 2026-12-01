@@ -1267,8 +1267,8 @@ function renderOrdiniTable(ordini) {
 
   ordini.forEach(o => {
     const data = o.createdAt?.toDate ? o.createdAt.toDate().toLocaleString('it-IT') : '-';
-    const statoColor = o.stato === 'consegnato' ? 'var(--green)' : 'var(--gold)';
-    const statoLabel = o.stato === 'consegnato' ? 'v Consegnato' : ' Attesa ritiro';
+    const statoColor = o.stato === 'consegnato' ? 'var(--green)' : o.stato === 'pagato' ? 'var(--gold)' : '#c62828';
+    const statoLabel = o.stato === 'consegnato' ? 'v Consegnato' : o.stato === 'pagato' ? ' Attesa ritiro' : '⚠️ Non pagato';
     const gusti = o.carrello?.map(i => i.gusti?.join(', ')).join(' | ') || '-';
 
     html += `<tr style="border-top:1px solid var(--border);transition:background .15s" onmouseover="this.style.background='var(--cream)'" onmouseout="this.style.background=''">
@@ -1320,7 +1320,9 @@ window.apriDettaglioOrdineAdmin = function(docId) {
   document.getElementById('modalOrdineId').textContent = o.ordineId || docId;
   const stato = o.stato === 'consegnato'
     ? '<span style="color:var(--green)">v Già consegnato</span>'
-    : '<span style="color:var(--gold)"> In attesa di ritiro</span>';
+    : o.stato === 'pagato'
+    ? '<span style="color:var(--gold)"> In attesa di ritiro</span>'
+    : '<span style="color:#c62828;font-weight:700">⚠️ Non pagato</span>';
   document.getElementById('modalOrdineStato').innerHTML = stato;
 
   let html = `<div style="background:var(--cream);border-radius:10px;padding:14px;margin-bottom:14px">
