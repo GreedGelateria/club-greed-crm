@@ -222,7 +222,7 @@
           <div style="font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:600;color:var(--green)" id="foundPunti">0</div>
         </div>
         <div style="background:var(--cream);border-radius:10px;padding:12px;text-align:center">
-          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px">Punti storici</div>
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px">Punti dell'anno</div>
           <div style="font-family:'Cormorant Garamond',serif;font-size:30px;font-weight:600;color:var(--gold)" id="foundPuntiStorici">0</div>
         </div>
         <div style="background:var(--cream);border-radius:10px;padding:12px;text-align:center">
@@ -230,6 +230,8 @@
           <div style="font-size:14px;font-weight:600;color:var(--green);margin-top:4px" id="foundLevel">—</div>
         </div>
       </div>
+
+      <div id="cassaProssimoPremio" style="display:none;background:#eef6e6;border:1.5px solid var(--green);border-radius:10px;padding:14px 18px;margin-bottom:16px;font-size:16px;line-height:1.5;color:var(--green)"></div>
 
       <div id="cassaAmicoBox" style="display:none;background:#fff4dd;border:1.5px solid var(--yellow);border-radius:10px;padding:16px 20px;margin-bottom:16px"></div>
 
@@ -249,21 +251,16 @@
       </div>
 
       <div style="display:flex;gap:10px">
-        <button class="btn btn-ghost btn-sm" onclick="aggiungiCheckinCassa()">✓ Check-in (+5 pt)</button>
+        <button class="btn btn-ghost btn-sm" id="btnCheckinCassa" onclick="aggiungiCheckinCassa()">✓ Check-in (+5 pt)</button>
         <button class="btn btn-ghost btn-sm" onclick="openQrCliente(currentCassaCliente)">QR cliente</button>
         <button class="btn btn-danger btn-sm" onclick="resetCassa()" style="margin-left:auto">✕ Chiudi</button>
       </div>
 
-      <!-- Premi Social -->
+      <!-- Storia Instagram: il cliente mostra la storia col tag GREED, un tasto e il server controlla le regole -->
       <div style="background:var(--cream);border-radius:10px;padding:16px 20px;margin-top:12px">
-        <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.8px">🌟 Premi Social</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" onclick="premiaSocial('google',15)">⭐ Google +15</button>
-          <button class="btn btn-ghost btn-sm" onclick="premiaSocial('tripadvisor',15)">🦉 TripAdvisor +15</button>
-          <button class="btn btn-ghost btn-sm" onclick="premiaSocial('instagram',10)">📸 Story IG +10</button>
-          <button class="btn btn-ghost btn-sm" onclick="premiaSocial('facebook',10)">📘 Story FB +10</button>
-          <button class="btn btn-ghost btn-sm" onclick="premiaSocial('tiktok',10)">🎵 Story TikTok +10</button>
-        </div>
+        <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.8px">📸 Storia Instagram</div>
+        <button class="btn btn-ghost btn-sm" onclick="premiaStoria()">📸 Storia con il tag GREED +30</button>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:6px">Prima registra l'acquisto. Una storia a settimana: il tablet controlla da solo.</div>
       </div>
 
       <!-- ═══ RISCATTA PREMIO ═══ -->
@@ -273,9 +270,9 @@
         <!-- Doppio saldo punti -->
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px">
           <div style="background:rgba(255,255,255,0.08);border-radius:8px;padding:12px;text-align:center">
-            <div style="font-size:10px;letter-spacing:1px;text-transform:uppercase;opacity:0.7;margin-bottom:4px">Punti accumulati</div>
+            <div style="font-size:10px;letter-spacing:1px;text-transform:uppercase;opacity:0.7;margin-bottom:4px">Punti dell'anno</div>
             <div style="font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:600;color:var(--yellow)" id="premioStorici">0</div>
-            <div style="font-size:10px;opacity:0.6;margin-top:2px">non scendono mai</div>
+            <div style="font-size:10px;opacity:0.6;margin-top:2px">decidono il livello · a zero il 1° gennaio</div>
           </div>
           <div style="background:rgba(255,255,255,0.08);border-radius:8px;padding:12px;text-align:center">
             <div style="font-size:10px;letter-spacing:1px;text-transform:uppercase;opacity:0.7;margin-bottom:4px">Punti disponibili</div>
@@ -436,6 +433,10 @@
           <label class="form-label">Data di nascita</label>
           <input type="date" class="form-input" id="regNascita">
         </div>
+        <div class="form-group">
+          <label class="form-label">Codice amico (facoltativo)</label>
+          <input type="text" class="form-input" id="regInvito" maxlength="6" placeholder="Es: KL7AJ8" style="text-transform:uppercase">
+        </div>
         <hr class="form-divider">
         <div class="form-group">
           <label class="form-label">Consensi</label>
@@ -503,6 +504,10 @@
     <div class="form-group">
       <label class="form-label">Data di nascita</label>
       <input type="date" class="form-input" id="mNascita">
+    </div>
+    <div class="form-group" id="mInvitoWrap">
+      <label class="form-label">Codice amico (facoltativo)</label>
+      <input type="text" class="form-input" id="mInvito" maxlength="6" placeholder="Es: KL7AJ8" style="text-transform:uppercase">
     </div>
     <input type="hidden" id="mPunti" value="0">
     <div class="form-group">
@@ -1034,7 +1039,7 @@ if (navigator.usb) {
   window.addEventListener('load', () => _usbAutoConnect());
 }
 </script>
-<script type="module" src="app_unica.js?v=20261201a"></script>
+<script type="module" src="app_unica.js?v=20261204a"></script>
 <script src="foglietto.js?v=20261120a"></script>
 
 

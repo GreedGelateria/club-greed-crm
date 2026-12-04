@@ -101,8 +101,40 @@ function getLivello(punti) {
   return { nome: 'Esploratore', moltiplicatore: 2, badge: 'badge-esploratore', next: 'Ambasciatore', nextPunti: 200 - punti };
 }
 // Livello sempre da puntiStorici (mai scende)
+// ── Regole Club 2027 (le stesse del server, qui servono solo per mostrare la stima al banco) ──
+const INIZIO_2027 = Date.UTC(2026, 11, 31, 23, 0, 0);
+const regole2027 = () => Date.now() >= INIZIO_2027;
+const meseRomaOggi = () => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Rome', month: 'numeric' }).format(new Date()));
+const invernaleOggi = () => regole2027() && [11, 12, 1, 2, 3].includes(meseRomaOggi());
+const puntiCheckinOggi = () => invernaleOggi() ? 10 : 5;
+function premiCorrenti() {
+  return regole2027()
+    ? [{ id: 'cono_piccolo', nome: 'Cono / Coppetta piccola', emoji: '🍦', costo: 100 },
+       { id: 'vaschetta_500', nome: 'Vaschetta gelato 500g', emoji: '🍨', costo: 450 },
+       { id: 'vaschetta_750', nome: 'Vaschetta gelato 750g', emoji: '🍨', costo: 650 },
+       { id: 'vaschetta_1kg', nome: 'Vaschetta gelato 1kg', emoji: '🏆', costo: 850 }]
+    : CATALOGO_PREMI;
+}
+// "Ti mancano X punti al …": da mostrare al cliente sullo schermo del banco
+function testoProssimoPremio(puntiDisponibili) {
+  const lista = premiCorrenti();
+  const disp = lista.filter(p => puntiDisponibili >= p.costo).pop();
+  const pross = lista.find(p => p.costo > puntiDisponibili);
+  const parti = [];
+  if (disp) parti.push(`🎁 Può già ritirare: <strong>${disp.nome}</strong>`);
+  if (pross) parti.push(`Mancano <strong>${pross.costo - puntiDisponibili} punti</strong> a: ${pross.emoji} ${pross.nome}`);
+  return parti.join('<br>');
+}
+function mostraProssimoPremio(puntiDisponibili) {
+  const el = document.getElementById('cassaProssimoPremio');
+  if (!el) return;
+  el.innerHTML = testoProssimoPremio(puntiDisponibili) + (invernaleOggi() ? '<div style="margin-top:6px;font-size:12px">❄️ Da novembre a marzo: punti doppi e check-in da 10</div>' : '');
+  el.style.display = 'block';
+}
+window._mostraProssimoPremio = mostraProssimoPremio;
+
 function getLivelloCliente(c) {
-  return getLivello(c.puntiStorici || c.punti || 0);
+  return getLivello(regole2027() ? (typeof c.puntiStorici === 'number' ? c.puntiStorici : (c.punti || 0)) : (c.puntiStorici || c.punti || 0));
 }
 window.getLivelloCliente = getLivelloCliente;
 
@@ -545,7 +577,8 @@ window.openNuovoCliente = function() {
   currentEditId = null;
   document.getElementById('modalClienteTitle').textContent = 'Nuovo Cliente';
   document.getElementById('btnSalvaCliente').textContent = 'Salva cliente';
-  ['mNome','mCognome','mEmail','mTel','mNascita'].forEach(id => document.getElementById(id).value = '');
+  ['mNome','mCognome','mEmail','mTel','mNascita','mInvito'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  const invW = document.getElementById('mInvitoWrap'); if (invW) invW.style.display = '';
   document.getElementById('mPunti').value = '0';
   ['mPrivacy','mMarketing','mSms'].forEach(id => document.getElementById(id).checked = false);
   openModal('modalCliente');
@@ -555,6 +588,7 @@ window.openModifica = function(id) {
   const c = window.allClienti.find(x => x.id === id);
   if (!c) return;
   currentEditId = id;
+  const invW = document.getElementById('mInvitoWrap'); if (invW) invW.style.display = 'none';
   document.getElementById('modalClienteTitle').textContent = 'Modifica Cliente';
   document.getElementById('btnSalvaCliente').textContent = 'Aggiorna cliente';
   document.getElementById('mNome').value = c.nome||'';
@@ -585,6 +619,9 @@ window.salvaCliente = async function() {
   };
   // I punti vengono aggiunti solo alla creazione — mai sovrascritti in modifica
   if (!currentEditId) data.punti = 0;
+  // Codice amico (passaparola): il server controlla che sia valido e dà i punti di benvenuto
+  const codInv = (document.getElementById('mInvito')?.value || '').trim().toUpperCase();
+  if (!currentEditId && codInv) data.codiceInvitoUsato = codInv;
 
   try {
     const btn = document.getElementById('btnSalvaCliente');
@@ -807,16 +844,19 @@ window.selezionaClienteCassa = async function(id) {
     const idx = window.allClienti.findIndex(x => x.id === id);
     if (idx >= 0) window.allClienti[idx] = c; else window.allClienti.push(c);
     const puntiDisponibili = c.punti || 0;
-    const puntiStorici = c.puntiStorici || puntiDisponibili;
-    const lv = getLivello(puntiStorici); // livello basato su storici
+    const puntiStorici = regole2027() ? (typeof c.puntiStorici === 'number' ? c.puntiStorici : puntiDisponibili) : (c.puntiStorici || puntiDisponibili);
+    const lv = getLivello(puntiStorici); // livello basato sui punti dell'anno
     document.getElementById('foundAvatar').textContent = (c.nome||'?')[0].toUpperCase();
     document.getElementById('foundName').textContent = `${c.nome} ${c.cognome}`;
     document.getElementById('foundMeta').textContent = `${c.email} · ${c.telefono||''}`;
     document.getElementById('foundPunti').textContent = puntiDisponibili;
     document.getElementById('foundLevel').innerHTML = `<span class="badge ${lv.badge}">${lv.nome}</span>`;
     document.getElementById('clienteFound').classList.add('visible');
+    const fsEl = document.getElementById('foundPuntiStorici'); if (fsEl) fsEl.textContent = puntiStorici;
+    const ckBtn = document.getElementById('btnCheckinCassa'); if (ckBtn) ckBtn.textContent = `✓ Check-in (+${puntiCheckinOggi()} pt)`;
     // Aggiorna sezione premi
     aggiornaSezionePremi(puntiDisponibili, puntiStorici);
+    mostraProssimoPremio(puntiDisponibili);
     mostraCodiceAmicoCassa(c);
   } catch(e) { showToast('Errore caricamento cliente', 'error'); }
 }
@@ -828,7 +868,7 @@ window.calcolaPunti = function() {
   // Acquisto con sconto di primo acquisto: niente punti
   if (window._scontoCassa && window._scontoCassa.cliente === currentCassaCliente) { document.getElementById('cassaPuntiCalc').value = 0; return; }
   const lv = getLivelloCliente(c);
-  document.getElementById('cassaPuntiCalc').value = Math.round(importo * lv.moltiplicatore);
+  document.getElementById('cassaPuntiCalc').value = Math.round(importo * lv.moltiplicatore * (invernaleOggi() ? 2 : 1));
 }
 
 window.aggiungiPuntiCassa = async function() {
@@ -847,12 +887,16 @@ window.aggiungiPuntiCassa = async function() {
     if (!res.ok) throw new Error(data.error || 'Errore server');
     const nuovi = data.puntiTotali;
     document.getElementById('foundPunti').textContent = nuovi;
-    const lv = getLivello(nuovi);
+    const lv = getLivello(data.puntiStorici ?? nuovi);
     document.getElementById('foundLevel').innerHTML = `<span class="badge ${lv.badge}">${lv.nome}</span>`;
+    const fsEl2 = document.getElementById('foundPuntiStorici'); if (fsEl2 && data.puntiStorici != null) fsEl2.textContent = data.puntiStorici;
     document.getElementById('cassaImporto').value = '';
     document.getElementById('cassaPuntiCalc').value = '';
     const ci = window.allClienti.find(x => x.id === currentCassaCliente);
-    if (ci) ci.punti = nuovi;
+    if (ci) { ci.punti = nuovi; if (data.puntiStorici != null) ci.puntiStorici = data.puntiStorici; ci.ultimoAcquisto = { toMillis: () => Date.now() }; }
+    aggiornaSezionePremi(nuovi, data.puntiStorici ?? nuovi);
+    mostraProssimoPremio(nuovi);
+    if (data.bonusBenvenuto) showToast(`🎉 ${c.nome} ha fatto 3 acquisti nel primo mese: +${data.bonusBenvenuto} punti di benvenuto!`);
     if (data.scontato) {
       window._scontoCassa = null;
       document.getElementById('cassaAmicoBox').style.display = 'none';
@@ -860,6 +904,28 @@ window.aggiungiPuntiCassa = async function() {
     } else showToast(`+${data.puntiAggiunti ?? puntiAdd} punti aggiunti a ${c.nome} — WhatsApp inviato ✓`);
   } catch(e) { showToast('Errore', 'error'); console.error(e); }
 }
+
+// Storia Instagram con il tag GREED: tutte le regole le controlla il server
+// (+30, una ogni 7 giorni, solo se il cliente ha comprato oggi, massimo 100 punti extra al mese)
+window.premiaStoria = async function() {
+  if (!currentCassaCliente) return;
+  const c = window.allClienti.find(x => x.id === currentCassaCliente);
+  if (!c) return;
+  try {
+    const res = await fetch('https://aggiornapunticliente-u3jmxuuypq-ey.a.run.app', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clienteId: currentCassaCliente, tipo: 'storia' })
+    });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.error || 'Storia non premiata', 'error'); return; }
+    document.getElementById('foundPunti').textContent = data.puntiTotali;
+    if (c) { c.punti = data.puntiTotali; c.puntiStorici = data.puntiStorici; }
+    aggiornaSezionePremi(data.puntiTotali, data.puntiStorici);
+    mostraProssimoPremio(data.puntiTotali);
+    showToast(`📸 Storia Instagram: +${data.puntiAggiunti} punti a ${c.nome} ✓`);
+  } catch (e) { showToast('Errore storia: ' + e.message, 'error'); }
+};
 
 window.premiaSocial = async function(piattaforma, punti) {
   if (!currentCassaCliente) return;
@@ -893,7 +959,7 @@ window.aggiungiCheckinCassa = async function() {
     const res = await fetch('https://aggiornapunticliente-u3jmxuuypq-ey.a.run.app', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clienteId: currentCassaCliente, puntiAggiunti: 5, tipo: 'checkin' })
+      body: JSON.stringify({ clienteId: currentCassaCliente, puntiAggiunti: puntiCheckinOggi(), tipo: 'checkin' })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Errore server');
@@ -901,7 +967,8 @@ window.aggiungiCheckinCassa = async function() {
     document.getElementById('foundPunti').textContent = nuovi;
     const ci = window.allClienti.find(x => x.id === currentCassaCliente);
     if (ci) ci.punti = nuovi;
-    showToast(`Check-in: +5 punti a ${c.nome} — WhatsApp inviato ✓`);
+    mostraProssimoPremio(nuovi);
+    showToast(`Check-in: +${data.puntiAggiunti ?? puntiCheckinOggi()} punti a ${c.nome} — WhatsApp inviato ✓`);
   } catch(e) { showToast('Errore check-in: ' + e.message, 'error'); console.error(e); }
 }
 
@@ -990,6 +1057,8 @@ window.registraCliente = async function() {
     createdAt: serverTimestamp(),
     qrCode: 'GRD-' + Date.now(),
   };
+  const codInvReg = (document.getElementById('regInvito')?.value || '').trim().toUpperCase();
+  if (codInvReg) data.codiceInvitoUsato = codInvReg;
 
   try {
     const btn = document.querySelector('#iscrizioneForm button');
@@ -1010,7 +1079,7 @@ window.resetForm = function() {
   document.getElementById('iscrizioneForm').querySelector('button').textContent = 'Iscriviti al Club Greed ->';
   document.getElementById('iscrizioneForm').querySelector('button').disabled = false;
   document.getElementById('iscrizioneSuccess').classList.remove('visible');
-  ['regNome','regCognome','regEmail','regTel','regNascita'].forEach(id => document.getElementById(id).value = '');
+  ['regNome','regCognome','regEmail','regTel','regNascita','regInvito'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   ['regPrivacy','regMarketing','regSms'].forEach(id => document.getElementById(id).checked = false);
 }
 
@@ -3111,7 +3180,7 @@ function aggiornaSezionePremi(puntiDisponibili, puntiStorici) {
   document.getElementById('premioDisponibili').textContent = puntiDisponibili;
   const cont = document.getElementById('premioBtns');
   if (!cont) return;
-  cont.innerHTML = CATALOGO_PREMI.map(p => {
+  cont.innerHTML = premiCorrenti().map(p => {
     const raggiunto = puntiDisponibili >= p.costo;
     return `<button
       onclick="riscattaPremioCassa('${p.id}','${p.nome}',${p.costo})"
